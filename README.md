@@ -3,7 +3,7 @@
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/ansh1325/AI-AGENT-CLI-CODING)
 [![LinkedIn Demo](https://img.shields.io/badge/Demo-LinkedIn%20Video-0A66C2?logo=linkedin)](https://lnkd.in/p/gKcx6-aW)
 
-An elegant, production-grade CLI AI software engineering agent built using Python and the official Google GenAI SDK. Powered by the **Gemini 2.5 Flash** model, this agent operates within a multi-turn ReAct (Reasoning and Acting) execution loop, featuring sandboxed local file system analysis, autonomous code writing, and subprocess code verification.
+An elegant, production-grade CLI AI software engineering agent built using Python and the official Google GenAI SDK. Powered by a **10-model Gemini fallback cascade**, this agent operates within a multi-turn ReAct (Reasoning and Acting) execution loop (up to 20 iterations), featuring sandboxed local file system analysis, autonomous code writing, and subprocess code verification.
 
 ---
 
@@ -11,8 +11,9 @@ An elegant, production-grade CLI AI software engineering agent built using Pytho
 
 ## 🚀 Key Capabilities
 
-*   **Multi-Turn Agentic Reasoning:** Employs an iterative execution loop (up to 10 iterations) to discover directories, read files, plan implementations, write modifications, and run unit tests.
-*   **Secure Directory Sandboxing:** Prevents path traversal vulnerabilities and system corruption. All file modifications and subprocess executions are structurally confined to the [Calculator](./Calculator) sandbox.
+*   **Multi-Turn Agentic Reasoning:** Employs an iterative execution loop (up to 20 iterations) to discover directories, read files, plan implementations, write modifications, and run unit tests.
+*   **Secure Directory Sandboxing:** Prevents path traversal vulnerabilities (`../`) and system corruption. All file modifications and subprocess executions are structurally confined to the target working directory (`30s` timeout, `10,000`-char read cap).
+*   **10-Model Resilient Failover:** Rotates smoothly across fallback Gemini models on `404` / `429` quota exhaustion with automatic backoff.
 *   **Structured Tool Integration:** Utilizes native Gemini function-calling schemas (`types.FunctionDeclaration`) rather than fragile regex-parsing of raw text.
 *   **Real-time Diagnostics:** Supports a `--verbose` logging mode to track prompt token metrics, candidate token metrics, and active tool calls.
 
@@ -20,21 +21,21 @@ An elegant, production-grade CLI AI software engineering agent built using Pytho
 
 ## 🏗️ System Architecture
 
-```
-graph TD
-    User([User Prompt]) --> Main[main.py Orchestrator]
-    Main --> Gemini{Gemini 2.5 Flash}
+```mermaid
+flowchart TD
+    User(["User Prompt"]) --> Main["main.py Orchestrator"]
+    Main --> Gemini{"Gemini 10-Model Cascade"}
     
-    subgraph Tool Call Evaluation Loop (Max 10 iterations)
-        Gemini -- Returns Tool Calls --> Router[call_function.py Router]
-        Router -- Safe Path Resolving --> Tools[Tools API]
-        Tools -- Executes inside Sandbox --> Sandbox[(Calculator Sandbox)]
-        Sandbox -- Output/Error --> Tools
-        Tools -- Formatted Response --> Main
-        Main -- Appends Context --> Gemini
+    subgraph Loop["Tool Call Evaluation Loop (Max 20 Iterations)"]
+        Gemini -->|"Returns Tool Calls"| Router["call_function.py Router"]
+        Router -->|"Safe Path Containment"| Tools["4 FunctionDeclaration Tools"]
+        Tools -->|"Executes inside Sandbox"| Sandbox[("Target Sandbox Directory")]
+        Sandbox -->|"Stdout / Stderr / Exit Code"| Tools
+        Tools -->|"Formatted Tool Response"| Main
+        Main -->|"Appends Context"| Gemini
     end
     
-    Gemini -- Final Answer --> User
+    Gemini -->|"Final Answer"| User
 ```
 
 The system runs a **ReAct loop**:
@@ -140,7 +141,7 @@ GEMINI_API_KEY=your_gemini_api_key_here
 
 ---
 
-## 💡Architectural Choices
+## 💡 Architectural Choices
 
 ### 1. Robust Path Resolution & Traversals Prevention
 **Q: How does the agent prevent write operations or commands on the host machine?**
@@ -160,4 +161,4 @@ In [functions/get_file_content.py](./functions/get_file_content.py), file conten
 
 ### 3. Iteration Limits and Self-Correction
 **Q: What prevents the agent from running indefinitely if it encounters a persistent bug?**
-The execution loop in [main.py](./main.py) features a hard limit of `max_iter = 10`. If the agent cannot solve a issue within 10 turns, the loop terminates. If a script fails during execution, the stderr output is piped back to the Gemini model in the next message, allowing the agent to read the error stack trace, correct its own code, write a fix, and run the tests again.
+The execution loop in [main.py](./main.py) features a hard limit of `max_iter = 20`. If the agent cannot solve an issue within 20 turns, the loop terminates. If a script fails during execution, the stderr output is piped back to the Gemini model in the next message, allowing the agent to read the error stack trace, correct its own code, write a fix, and run the tests again.

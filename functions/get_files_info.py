@@ -1,30 +1,36 @@
-
-from google.genai import types
 import os
-def get_files_info(working_directory: str, directory: str = ".") -> str:
-    abs_working_dir=os.path.abspath(working_directory)
-    abs_directory=os.path.abspath(os.path.join(working_directory,directory))
+from google.genai import types
+from functions.sandbox import resolve_safe_path
 
-    if not abs_directory.startswith(abs_working_dir):
-        return f"Error: '{directory}' is not in working directory"
-    final_response=''
-    contents=os.listdir(abs_directory)
-    for content in contents:
-        content_path=os.path.join(abs_directory,content)
-        is_dir=os.path.isdir(content_path)
-        size=os.path.getsize(content_path)
-        final_response+=f"- {content}: file_size={size} bytes, is_dir={is_dir}\n"
-    return final_response
+
+def get_files_info(working_directory: str, directory: str = ".") -> str:
+    """List files and subdirectories within the sandboxed working directory."""
+    _, real_directory, err = resolve_safe_path(working_directory, directory)
+    if err:
+        return err
+    if not os.path.exists(real_directory):
+        return f"Error: '{directory}' does not exist"
+    if not os.path.isdir(real_directory):
+        return f"Error: '{directory}' is not a directory"
+
+    lines = []
+    for entry in sorted(os.listdir(real_directory)):
+        entry_path = os.path.join(real_directory, entry)
+        is_dir = os.path.isdir(entry_path)
+        size = os.path.getsize(entry_path) if os.path.exists(entry_path) else 0
+        lines.append(f"- {entry}: file_size={size} bytes, is_dir={is_dir}")
+    return "\n".join(lines) if lines else "(empty directory)"
+
 
 schema_get_files_info = types.FunctionDeclaration(
     name="get_files_info",
-    description="Lists files in a specified directory relative to the working directory, providing file size and directory status",
+    description="Lists files in a specified directory relative to the working directory, providing file size and directory status.",
     parameters=types.Schema(
         type=types.Type.OBJECT,
         properties={
             "directory": types.Schema(
                 type=types.Type.STRING,
-                description="Directory path to list files from, relative to the working directory (default is the working directory itself)",
+                description="Directory path relative to working directory (defaults to '.')",
             ),
         },
     ),

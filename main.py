@@ -32,19 +32,20 @@ Guidelines:
 GEMINI_MODELS = [
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
     "gemini-3-flash-preview",
+    "gemini-flash-latest",
 ]
 
 GROQ_MODELS = [
-    "llama-3.3-70b-versatile",
-    "llama-3.1-8b-instant",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
 ]
 
 OPENROUTER_MODELS = [
     "openrouter/free",
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "qwen/qwen3-coder:free",
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-lightning:free",
 ]
 
 OPENAI_TOOL_SCHEMAS = [
@@ -140,6 +141,7 @@ def _run_openai_compat_agent(
                         "tools": OPENAI_TOOL_SCHEMAS,
                         "tool_choice": "auto",
                         "temperature": 0.2,
+                        "max_tokens": 1600,
                     },
                     timeout=35,
                 )
